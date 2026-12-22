@@ -20,6 +20,8 @@ export class PlayerController {
   private onSpecialCallback?: () => void;
   private onPauseCallback?: () => void;
   private onSplitToggleCallback?: () => void;
+  private onFirstSteerCallback?: () => void;
+  private hasSteered = false;
   private boundHandlers: Array<[string, EventListener, EventTarget]> = [];
   enabled = false;
 
@@ -29,12 +31,14 @@ export class PlayerController {
       onSpecial?: () => void;
       onPause?: () => void;
       onSplitToggle?: () => void;
+      onFirstSteer?: () => void;
     } = {}
   ) {
     this.element = element;
     this.onSpecialCallback = callbacks.onSpecial;
     this.onPauseCallback = callbacks.onPause;
     this.onSplitToggleCallback = callbacks.onSplitToggle;
+    this.onFirstSteerCallback = callbacks.onFirstSteer;
     this.bindEvents();
   }
 
@@ -79,6 +83,10 @@ export class PlayerController {
       const pe = e as PointerEvent;
       const dx = pe.clientX - this.lastPointerX;
       this.lastPointerX = pe.clientX;
+      if (Math.abs(dx) > 1 && !this.hasSteered) {
+        this.hasSteered = true;
+        this.onFirstSteerCallback?.();
+      }
       const width = Math.max(320, window.innerWidth);
       const sens = saveSystem.data.settings.sensitivity ?? 1.0;
       const worldSpan = this.maxBound - this.minBound;
@@ -104,6 +112,7 @@ export class PlayerController {
     this.splitActive = false;
     this.onIce = false;
     this.externalPushX = 0;
+    this.hasSteered = false;
     this.minBound = -halfTrackWidth;
     this.maxBound = halfTrackWidth;
   }
@@ -124,6 +133,10 @@ export class PlayerController {
     if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) dir += 1;
 
     if (dir !== 0) {
+      if (!this.hasSteered) {
+        this.hasSteered = true;
+        this.onFirstSteerCallback?.();
+      }
       this.targetX = clamp(this.targetX + dir * keyMoveSpeed * dt, this.minBound, this.maxBound);
     }
 

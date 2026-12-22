@@ -76,6 +76,7 @@ export class GameManager {
   private timeRemaining = 60;
   private endlessChunkZ = 0;
   private chestsCollected = 0;
+  private levelUpTriggered = false;
   private turretSlots: TurretSlot[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
@@ -90,6 +91,9 @@ export class GameManager {
       onSplitToggle: () => {
         this.army.splitActive = this.controller.splitActive;
         this.army.emitChanged();
+      },
+      onFirstSteer: () => {
+        eventBus.emit('player:steered', undefined);
       },
     });
 
@@ -161,6 +165,7 @@ export class GameManager {
     this.maxBaseHp = 100;
     this.timeRemaining = 48;
     this.chestsCollected = 0;
+    this.levelUpTriggered = false;
     this.turretSlots = [];
     this.combat.reset();
     this.fx.clear();
@@ -459,6 +464,25 @@ export class GameManager {
     }
   }
 
+  applyLevelUpChoice(choice: 'damage' | 'health' | 'speed'): void {
+    if (choice === 'damage') {
+      this.army.addBuff('overdrive', 'УРОН ×1.8', '⚔️', '#22c55e', 14);
+      eventBus.emit('fx:text', { text: 'УРОН ×1.8!', x: this.army.anchorX, y: 3.4, z: this.playerZ, color: '#4ade80', size: 24 });
+    } else if (choice === 'health') {
+      this.army.addBuff('shield', 'ЩИТ + БРОНЯ', '🛡️', '#3b82f6', 14);
+      this.army.addSmartReinforcements(6);
+      eventBus.emit('fx:text', { text: 'ЩИТ + 6 БОЙЦОВ!', x: this.army.anchorX, y: 3.4, z: this.playerZ, color: '#60a5fa', size: 24 });
+    } else {
+      this.army.addBuff('speed', 'СКОРОСТЬ+', '⚡', '#a855f7', 12);
+      this.army.addSmartReinforcements(4);
+      eventBus.emit('fx:text', { text: 'СКОРОСТЬ+!', x: this.army.anchorX, y: 3.4, z: this.playerZ, color: '#c084fc', size: 24 });
+    }
+    this.fx.spawnConfetti(this.army.anchorX, 2, this.playerZ, 26);
+    eventBus.emit('audio:play', { key: 'victory', volume: 0.75 });
+    this.state = 'playing';
+    this.loop.setPaused(false);
+  }
+
   togglePause(): void {
     if (this.state === 'playing') {
       this.state = 'paused';
@@ -475,8 +499,8 @@ export class GameManager {
       this.army.update(dt, 0, 0, true);
       this.env?.update(dt, 0);
       this.engine.setCameraTarget(
-        new THREE.Vector3(Math.sin(t) * 11, 8.6 + Math.sin(t * 1.4) * 1.0, Math.cos(t) * 12),
-        new THREE.Vector3(0, 1.4, -1.5)
+        new THREE.Vector3(Math.sin(t) * 11.5, 7.6 + Math.sin(t * 1.4) * 0.8, Math.cos(t) * 12.5),
+        new THREE.Vector3(0, 2.0, -3.5)
       );
       this.engine.updateCamera(dt);
       this.fx.update(dt, this.engine.camera);
@@ -521,6 +545,28 @@ export class GameManager {
           this.finishRun(true);
           return;
         }
+      }
+
+      // Mid-run Level Up! 3-card upgrade choice (Panel 5!)
+      if (
+        this.activeMode === 'campaign' &&
+        !this.levelUpTriggered &&
+        !this.bossArenaEntered &&
+        Math.abs(this.playerZ) >= this.activeLevel.trackLength * 0.48
+      ) {
+        this.levelUpTriggered = true;
+        this.state = 'paused';
+        this.loop.setPaused(true);
+        eventBus.emit('audio:play', { key: 'buff', volume: 1.0 });
+        eventBus.emit('levelup:choose', {
+          wave: 1,
+          options: [
+            { id: 'damage', title: '+Урон', subtitle: 'Огонь ×1.8 на 14с', color: '#22c55e', icon: '⚔️' },
+            { id: 'health', title: '+Здоровье', subtitle: 'Щит + +6 бойцов', color: '#3b82f6', icon: '🛡️' },
+            { id: 'speed', title: '+Скорость', subtitle: 'Рывок + +4 бойца', color: '#a855f7', icon: '⚡' },
+          ],
+        });
+        return;
       }
     }
 

@@ -26,6 +26,8 @@ export type EventMap = {
     slots: Array<{ id: number; x: number; z: number; level: number; kind: string; cost: number }>;
   };
   'ability:state': { charge: number; ready: boolean; cooldown: number };
+  'levelup:choose': { wave: number; options: Array<{ id: 'damage' | 'health' | 'speed'; title: string; subtitle: string; color: string; icon: string }> };
+  'player:steered': void;
 };
 
 export interface RunResult {

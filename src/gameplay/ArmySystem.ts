@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { eventBus } from '../core/EventBus';
 import { UNITS, UNIT_MAP, type UnitId } from '../data/units';
 import { createUnitRig, disposeRig, finalizeRig, setRigInstance, type InstancedRig } from '../rendering/UnitModels';
+import { createCrowdBubbleTexture } from '../rendering/ProceduralTextures';
 import { economySystem } from '../systems/EconomySystem';
 import { saveSystem } from '../systems/SaveSystem';
 
@@ -46,6 +47,8 @@ export class ArmySystem {
   buffs: ActiveBuff[] = [];
   private buffEmitTimer = 0;
   private damageBuffer = 0;
+  private bubbleSprite: THREE.Sprite;
+  private lastBubbleCount = -1;
 
   constructor(maxQualityCap = 180) {
     for (const u of UNITS) {
@@ -67,6 +70,15 @@ export class ArmySystem {
     );
     this.shieldDomeMesh.position.y = 1.2;
     this.group.add(this.shieldDomeMesh);
+
+    const bubbleTex = createCrowdBubbleTexture('4', false);
+    this.bubbleSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: bubbleTex, transparent: true, depthTest: false, toneMapped: false })
+    );
+    this.bubbleSprite.renderOrder = 20;
+    this.bubbleSprite.scale.set(2.85, 1.56, 1);
+    this.bubbleSprite.position.set(0, 3.1, 0);
+    this.group.add(this.bubbleSprite);
   }
 
   resetCounts(initialTotal: number, customPreset?: Partial<Record<UnitId, number>>): void {
@@ -304,6 +316,18 @@ export class ArmySystem {
     this.shieldDomeMesh.scale.setScalar(r / 2.8);
     this.shieldDomeMesh.rotation.y += dt * 1.4;
 
+    // Update floating 3D glossy blue speech-bubble counter over the crowd
+    const total = this.getTotalCount();
+    this.bubbleSprite.visible = total > 0;
+    this.bubbleSprite.position.set(anchorX, 3.05 + Math.sin(this.animTime * 0.45) * 0.09, anchorZ - 0.55);
+    if (total !== this.lastBubbleCount) {
+      this.lastBubbleCount = total;
+      const bMat = this.bubbleSprite.material as THREE.SpriteMaterial;
+      bMat.map?.dispose();
+      bMat.map = createCrowdBubbleTexture(`${total}`, false);
+      bMat.needsUpdate = true;
+    }
+
     // Layout instanced unit formation
     this.visualSlots.length = 0;
     const goldenAngle = 2.399963229728653;
@@ -361,5 +385,7 @@ export class ArmySystem {
     this.rigs.clear();
     this.shieldDomeMesh.geometry.dispose();
     (this.shieldDomeMesh.material as THREE.Material).dispose();
+    (this.bubbleSprite.material as THREE.SpriteMaterial).map?.dispose();
+    (this.bubbleSprite.material as THREE.Material).dispose();
   }
 }

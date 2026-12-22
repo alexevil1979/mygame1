@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import type { GateSpec, LevelConfig, LevelSegmentSpec } from '../data/levels';
 import type { UnitId } from '../data/units';
 import type { WorldConfig } from '../data/worlds';
-import { createGateTexture, createLabelTexture, getRoadTexture } from '../rendering/ProceduralTextures';
+import {
+  createCrowdBubbleTexture,
+  createFloorGlowTexture,
+  createGateTexture,
+  createLabelTexture,
+  createSpeedChevronTexture,
+  createWoodCrateTexture,
+  getGateThemeColors,
+  getRoadTexture,
+} from '../rendering/ProceduralTextures';
 import { createEnemyRig, finalizeRig, setRigInstance, type InstancedRig } from '../rendering/UnitModels';
 
 export interface ActiveGate {
@@ -126,23 +135,31 @@ export class TrackWorld {
     const roadGeo = new THREE.BoxGeometry(level.trackWidth, 0.8, roadLen);
     const roadMat = new THREE.MeshStandardMaterial({
       map: roadTex,
-      color: this.world.roadTint,
-      roughness: 0.72,
-      metalness: 0.12,
+      color: 0xdbeafe,
+      roughness: 0.62,
+      metalness: 0.06,
+      envMapIntensity: 0.22,
     });
     this.roadMesh = new THREE.Mesh(roadGeo, roadMat);
     this.roadMesh.position.set(0, -0.4, -level.trackLength * 0.5 + 10);
     this.roadMesh.receiveShadow = true;
     this.root.add(this.roadMesh);
 
-    // Side rails
-    const railGeo = new THREE.BoxGeometry(0.48, 0.65, roadLen);
-    const railMat = new THREE.MeshStandardMaterial({ color: this.world.railColor, roughness: 0.55, metalness: 0.35 });
+    // Sleek glossy raised side rails (vivid deep purple/gold trim matching reference!)
+    const railTint = this.world.id === 1 ? 0x6d28d9 : this.world.railColor;
+    const railGeo = new THREE.BoxGeometry(0.56, 0.78, roadLen);
+    const railMat = new THREE.MeshStandardMaterial({ color: railTint, roughness: 0.28, metalness: 0.25, envMapIntensity: 0.45 });
     const leftRail = new THREE.Mesh(railGeo, railMat);
-    leftRail.position.set(-level.trackWidth * 0.5 - 0.24, 0.2, -level.trackLength * 0.5 + 10);
+    leftRail.position.set(-level.trackWidth * 0.5 - 0.28, 0.28, -level.trackLength * 0.5 + 10);
     const rightRail = new THREE.Mesh(railGeo, railMat);
-    rightRail.position.set(level.trackWidth * 0.5 + 0.24, 0.2, -level.trackLength * 0.5 + 10);
-    this.root.add(leftRail, rightRail);
+    rightRail.position.set(level.trackWidth * 0.5 + 0.28, 0.28, -level.trackLength * 0.5 + 10);
+    const capGeo = new THREE.BoxGeometry(0.68, 0.14, roadLen);
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.24, metalness: 0.35, envMapIntensity: 0.45 });
+    const leftCap = new THREE.Mesh(capGeo, capMat);
+    leftCap.position.set(-level.trackWidth * 0.5 - 0.28, 0.7, -level.trackLength * 0.5 + 10);
+    const rightCap = new THREE.Mesh(capGeo, capMat);
+    rightCap.position.set(level.trackWidth * 0.5 + 0.28, 0.7, -level.trackLength * 0.5 + 10);
+    this.root.add(leftRail, rightRail, leftCap, rightCap);
 
     // Finish line checkered arch
     const finishGroup = new THREE.Group();
@@ -186,7 +203,7 @@ export class TrackWorld {
     roadTex.repeat.set(2, 4);
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(width + 2, 0.8, depth),
-      new THREE.MeshStandardMaterial({ map: roadTex, color: this.world.roadTint, roughness: 0.72 })
+      new THREE.MeshStandardMaterial({ map: roadTex, color: 0xdbeafe, roughness: 0.62, metalness: 0.06, envMapIntensity: 0.22 })
     );
     floor.position.set(0, -0.4, -depth * 0.28);
     floor.receiveShadow = true;
@@ -211,6 +228,15 @@ export class TrackWorld {
         const pairId = this.nextId++;
         if (seg.leftGate) this.spawnGate(-halfW * 0.5, seg.z, halfW * 0.46, seg.leftGate, pairId, 'left');
         if (seg.rightGate) this.spawnGate(halfW * 0.5, seg.z, halfW * 0.46, seg.rightGate, pairId, 'right');
+        // Raised glossy center divider rail (matching Panel 4)
+        if (seg.type === 'split_fork') {
+          const divider = new THREE.Mesh(
+            new THREE.BoxGeometry(0.36, 0.68, 20),
+            new THREE.MeshStandardMaterial({ color: 0x8b5cf6, metalness: 0.4, roughness: 0.22 })
+          );
+          divider.position.set(0, 0.32, seg.z + 8);
+          this.root.add(divider);
+        }
         break;
       }
       case 'enemy_squad': {
@@ -283,25 +309,57 @@ export class TrackWorld {
   private spawnGate(x: number, z: number, halfW: number, spec: GateSpec, pairId: number, side: 'left' | 'right'): void {
     const positive = spec.op === 'add' || spec.op === 'mul';
     const sub = spec.risky ? 'РИСК!' : spec.shootable ? 'СТРЕЛЯЙ ↑' : '';
-    const tex = createGateTexture(spec.label, sub, positive, !!spec.risky, !!spec.shootable);
+    const tex = createGateTexture(spec.label, sub, positive, !!spec.risky, !!spec.shootable, spec.op, spec.value);
+    const theme = getGateThemeColors(spec.op, spec.value, !!spec.risky);
 
     const frame = new THREE.Group();
     const postMat = new THREE.MeshStandardMaterial({
-      color: spec.risky ? 0xf59e0b : positive ? 0x38bdf8 : 0xef4444,
-      metalness: 0.65,
-      roughness: 0.25,
+      color: theme.post,
+      metalness: 0.62,
+      roughness: 0.2,
     });
-    const pGeo = new THREE.CylinderGeometry(0.18, 0.22, 3.4, 8);
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      metalness: 0.85,
+      roughness: 0.18,
+    });
+    const pGeo = new THREE.CylinderGeometry(0.24, 0.28, 3.85, 12);
     const pL = new THREE.Mesh(pGeo, postMat);
-    pL.position.set(-halfW + 0.2, 1.7, 0);
+    pL.position.set(-halfW + 0.18, 1.92, 0);
     const pR = new THREE.Mesh(pGeo, postMat);
-    pR.position.set(halfW - 0.2, 1.7, 0);
+    pR.position.set(halfW - 0.18, 1.92, 0);
+
+    // Golden spherical finial caps & plinth bases
+    const ballGeo = new THREE.SphereGeometry(0.32, 10, 8);
+    const bL = new THREE.Mesh(ballGeo, goldMat);
+    bL.position.set(-halfW + 0.18, 3.92, 0);
+    const bR = new THREE.Mesh(ballGeo, goldMat);
+    bR.position.set(halfW - 0.18, 3.92, 0);
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 - 0.2, 0.26, 0.34), postMat);
+    topBeam.position.set(0, 3.72, 0);
+
+    // Luminous translucent energy pane (toneMapped:false keeps colors vibrant and saturated!)
     const panel = new THREE.Mesh(
-      new THREE.PlaneGeometry(halfW * 1.9, 2.7),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(halfW * 1.9, 3.35),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.96, side: THREE.DoubleSide, toneMapped: false })
     );
-    panel.position.set(0, 1.75, 0);
-    frame.add(pL, pR, panel);
+    panel.position.set(0, 1.92, 0);
+
+    // Additive radial light pool decal cast on the bridge floor beneath the gate!
+    const glowPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(halfW * 2.3, 4.6),
+      new THREE.MeshBasicMaterial({
+        map: createFloorGlowTexture(theme.glow),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0.72,
+      })
+    );
+    glowPool.rotation.x = -Math.PI / 2;
+    glowPool.position.set(0, 0.04, 1.25);
+
+    frame.add(pL, pR, bL, bR, topBeam, panel, glowPool);
     frame.position.set(x, 0, z);
     this.root.add(frame);
 
@@ -327,7 +385,7 @@ export class TrackWorld {
     const sub = gate.spec.risky ? 'РИСК!' : gate.spec.shootable ? 'СТРЕЛЯЙ ↑' : '';
     const mat = gate.mesh.material as THREE.MeshBasicMaterial;
     mat.map?.dispose();
-    mat.map = createGateTexture(gate.spec.label, sub, positive, !!gate.spec.risky, !!gate.spec.shootable);
+    mat.map = createGateTexture(gate.spec.label, sub, positive, !!gate.spec.risky, !!gate.spec.shootable, gate.spec.op, gate.spec.value);
     mat.needsUpdate = true;
   }
 
@@ -340,10 +398,11 @@ export class TrackWorld {
     speed: number,
     aggroRange = 26
   ): ActiveEnemySquad {
-    const tex = createLabelTexture(`${count}`, kind === 'tank' ? 'ТАНК' : kind === 'brute' ? 'ЭЛИТА' : '', '#991b1b', '#fca5a5');
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-    sprite.scale.set(2.4, 1.2, 1);
-    sprite.position.set(x, kind === 'brute' ? 3.2 : 2.6, z);
+    const tex = createCrowdBubbleTexture(`${count}`, true, kind === 'tank' ? 'ТАНК' : kind === 'brute' ? 'ЭЛИТА' : '');
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false }));
+    sprite.renderOrder = 18;
+    sprite.scale.set(2.55, 1.4, 1);
+    sprite.position.set(x, kind === 'brute' ? 3.4 : 2.8, z);
     this.root.add(sprite);
 
     const squad: ActiveEnemySquad = {
@@ -408,26 +467,29 @@ export class TrackWorld {
       sp.position.y = 3.2;
       g.add(sp);
     } else if (kind === 'wall') {
-      const wMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(halfW * 2, 2.5, halfD * 2),
-        new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 })
-      );
-      wMesh.position.y = 1.25;
+      // Stylized wooden crate barricade matching reference Panel 6
+      const crateMat = new THREE.MeshStandardMaterial({ map: createWoodCrateTexture(), roughness: 0.65, metalness: 0.1 });
+      const wMesh = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, 2.3, halfD * 2), crateMat);
+      wMesh.position.y = 1.15;
       wMesh.castShadow = true;
       g.add(wMesh);
     } else if (kind === 'tower') {
-      const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.0, 1.25, 3.8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
-      );
-      body.position.y = 1.9;
-      body.castShadow = true;
-      const top = new THREE.Mesh(
-        new THREE.BoxGeometry(1.4, 0.9, 1.4),
-        new THREE.MeshStandardMaterial({ color: this.world.enemyPrimary, emissive: this.world.enemyPrimary, emissiveIntensity: 0.35 })
-      );
-      top.position.y = 4.1;
-      g.add(body, top);
+      // Stilted watchtower matching reference Panel 6
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: this.world.enemyPrimary, roughness: 0.35 });
+      for (const sx of [-0.75, 0.75]) {
+        for (const sz of [-0.75, 0.75]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.6, 6), woodMat);
+          leg.position.set(sx, 1.8, sz);
+          g.add(leg);
+        }
+      }
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.45, 2.3), woodMat);
+      deck.position.y = 3.65;
+      const top = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.3, 4), roofMat);
+      top.rotation.y = Math.PI / 4;
+      top.position.y = 5.2;
+      g.add(deck, top);
     } else if (kind === 'secret_vault') {
       const chest = new THREE.Mesh(
         new THREE.BoxGeometry(1.9, 1.35, 1.4),
@@ -565,23 +627,30 @@ export class TrackWorld {
   }
 
   private spawnRotatingSaw(x: number, z: number, width: number): void {
+    // Chunky bright red spiked hazard trap matching reference Panel 6!
     const g = new THREE.Group();
     const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(width * 0.42, width * 0.42, 0.25, 12),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.75, roughness: 0.25 })
+      new THREE.CylinderGeometry(width * 0.38, width * 0.44, 0.48, 12),
+      new THREE.MeshStandardMaterial({ color: 0xef233c, metalness: 0.35, roughness: 0.25 })
     );
-    disc.position.y = 0.9;
-    const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.42, 0.65, 10),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 })
+    disc.position.y = 0.26;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(width * 0.24, 12, 10),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4, roughness: 0.22 })
     );
-    hub.position.y = 0.9;
-    const blade = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 0.2, 0.45),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 })
-    );
-    blade.position.y = 0.95;
-    g.add(disc, hub, blade);
+    dome.position.y = 0.56;
+    const spikeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.85, roughness: 0.15 });
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.88, 6), spikeMat);
+      spike.position.set(Math.cos(ang) * width * 0.38, 0.38, Math.sin(ang) * width * 0.38);
+      spike.rotation.z = -Math.cos(ang) * 1.15;
+      spike.rotation.x = Math.sin(ang) * 1.15;
+      g.add(spike);
+    }
+    const topSpike = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.82, 6), spikeMat);
+    topSpike.position.y = 1.12;
+    g.add(disc, dome, topSpike);
     g.position.set(x, 0, z);
     this.root.add(g);
 
@@ -650,20 +719,27 @@ export class TrackWorld {
   }
 
   private spawnTeleporter(x: number, z: number, destZ: number): void {
+    // Ornate stone-arch glowing cyan vortex portal matching reference Panel 7!
     const g = new THREE.Group();
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.35, 0.2, 8, 22),
-      new THREE.MeshBasicMaterial({ color: 0xa855f7 })
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.45, roughness: 0.35 });
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.34, 10, 22, Math.PI), archMat);
+    arch.position.y = 1.1;
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.65), archMat);
+    pL.position.set(-1.75, 0.68, 0);
+    const pR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 0.65), archMat);
+    pR.position.set(1.75, 0.68, 0);
+    const core = new THREE.Mesh(
+      new THREE.CircleGeometry(1.5, 22),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82, side: THREE.DoubleSide })
     );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.28;
-    const inner = new THREE.Mesh(
-      new THREE.CircleGeometry(1.2, 18),
-      new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+    core.position.y = 1.45;
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 4.2),
+      new THREE.MeshBasicMaterial({ map: createFloorGlowTexture('#22d3ee'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.78 })
     );
-    inner.rotation.x = -Math.PI / 2;
-    inner.position.y = 0.14;
-    g.add(ring, inner);
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.04;
+    g.add(arch, pL, pR, core, glow);
     g.position.set(x, 0, z);
     this.root.add(g);
 
@@ -734,17 +810,34 @@ export class TrackWorld {
     };
     const col = colors[buffKind] ?? 0x38bdf8;
     const g = new THREE.Group();
-    const orb = new THREE.Mesh(
-      buffKind === 'crystal_chest' ? new THREE.OctahedronGeometry(0.85, 0) : new THREE.SphereGeometry(0.75, 14, 12),
-      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.65, metalness: 0.35 })
-    );
-    orb.position.y = 1.3;
-    const sp = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: createLabelTexture(labels[buffKind] ?? 'БОНУС', '', '#0f172a', '#fde047'), transparent: true })
-    );
-    sp.scale.set(2.4, 1.0, 1);
-    sp.position.y = 2.6;
-    g.add(orb, sp);
+    if (buffKind === 'speed') {
+      // Glowing green chevron speed boost ramp (Panel 7!)
+      const ramp = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.22, 3.8),
+        new THREE.MeshBasicMaterial({ map: createSpeedChevronTexture() })
+      );
+      ramp.rotation.x = 0.12;
+      ramp.position.y = 0.28;
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.8, 4.8),
+        new THREE.MeshBasicMaterial({ map: createFloorGlowTexture('#4ade80'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.68 })
+      );
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.y = 0.04;
+      g.add(ramp, glow);
+    } else {
+      const orb = new THREE.Mesh(
+        buffKind === 'crystal_chest' ? new THREE.OctahedronGeometry(0.85, 0) : new THREE.SphereGeometry(0.75, 14, 12),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.95, metalness: 0.35 })
+      );
+      orb.position.y = 1.3;
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: createLabelTexture(labels[buffKind] ?? 'БОНУС', '', '#0f172a', '#fde047'), transparent: true })
+      );
+      sp.scale.set(2.4, 1.0, 1);
+      sp.position.y = 2.6;
+      g.add(orb, sp);
+    }
     g.position.set(x, 0, z);
     this.root.add(g);
 
@@ -845,7 +938,7 @@ export class TrackWorld {
         sq.lastLabelCount = sq.count;
         const mat = sq.labelSprite.material as THREE.SpriteMaterial;
         mat.map?.dispose();
-        mat.map = createLabelTexture(`${sq.count}`, sq.kind === 'tank' ? 'ТАНК' : sq.kind === 'brute' ? 'ЭЛИТА' : '', '#991b1b', '#fca5a5');
+        mat.map = createCrowdBubbleTexture(`${sq.count}`, true, sq.kind === 'tank' ? 'ТАНК' : sq.kind === 'brute' ? 'ЭЛИТА' : '');
         mat.needsUpdate = true;
       }
 

@@ -41,6 +41,8 @@ export class UIManager {
   private shopTab: 'chests' | 'daily' | 'weekly' | 'prestige' = 'chests';
   private lastResult: RunResult | null = null;
   private lastChest: ChestOpenResult | null = null;
+  private levelUpOptions: Array<{ id: 'damage' | 'health' | 'speed'; title: string; subtitle: string; color: string; icon: string }> = [];
+  private showSwipeHint = true;
   private builderEnemy: 'squad' | 'horde' | 'boss' = 'horde';
   private builderWorldId = 1;
 
@@ -159,6 +161,17 @@ export class UIManager {
       this.bossHud.visible = false;
       this.activeModal = 'result';
       this.render();
+    });
+
+    eventBus.on('levelup:choose', ({ options }) => {
+      this.levelUpOptions = options;
+      this.render();
+    });
+
+    eventBus.on('player:steered', () => {
+      this.showSwipeHint = false;
+      const hint = this.root.querySelector('#swipe-hint');
+      hint?.classList.add('hidden');
     });
 
     window.addEventListener('keydown', (e) => {
@@ -281,12 +294,9 @@ export class UIManager {
       <div id="hud-live-root" class="hud-layer">
         <div>
           <div class="hud-top">
-            <div class="army-counter">
-              <span>👥</span>
-              <div>
-                <div id="hud-army-total">${this.armyTotal}</div>
-                <small id="hud-army-power">Мощь ${this.armyPower}</small>
-              </div>
+            <div class="row-flex ui-interactive">
+              <button class="hud-circle-btn" data-action="hud-pause" title="Пауза">⚙️</button>
+              <button class="hud-circle-btn" data-action="hud-mute" title="Звук" style="width:40px;height:40px;font-size:16px">${saveSystem.data.settings.muted ? '🔇' : '🔊'}</button>
             </div>
 
             <div class="hud-center">
@@ -295,21 +305,27 @@ export class UIManager {
               <div id="hud-extra" class="row-flex" style="font-size:12px;font-weight:800;text-shadow:0 1px 4px #000"></div>
             </div>
 
-            <div class="row-flex ui-interactive">
-              <button class="btn" data-action="hud-mute">${saveSystem.data.settings.muted ? '🔇' : '🔊'}</button>
-              <button class="btn" data-action="hud-pause">⏸️</button>
+            <div class="hud-coin-pill">
+              <span id="hud-coin-val">0</span>
+              <span class="hud-coin-icon">$</span>
             </div>
           </div>
 
           <div id="hud-boss-wrap" class="boss-bar-wrap" style="display:none">
-            <div class="boss-bar-title">
-              <span id="hud-boss-name">БОСС</span>
-              <span id="hud-boss-hp">0 / 0</span>
+            <div class="boss-skull-badge">💀</div>
+            <div class="boss-bar-outer">
+              <div id="hud-boss-fill" class="boss-bar-fill" style="width:100%"></div>
+              <div id="hud-boss-hp" class="boss-bar-text">0</div>
             </div>
-            <div class="boss-bar-track"><div id="hud-boss-fill" class="boss-bar-fill" style="width:100%"></div></div>
           </div>
 
           <div id="hud-buffs" class="hud-buffs"></div>
+        </div>
+
+        <div id="swipe-hint" class="swipe-hint ${this.showSwipeHint ? '' : 'hidden'}">
+          <span class="swipe-arrow">⬅</span>
+          <span class="swipe-hand">👆</span>
+          <span class="swipe-arrow">➡</span>
         </div>
 
         <div>
@@ -323,6 +339,30 @@ export class UIManager {
           </div>
         </div>
       </div>
+      ${this.levelUpOptions.length > 0 ? this.renderLevelUpOverlay() : ''}
+    `;
+  }
+
+  private renderLevelUpOverlay(): string {
+    return `
+      <div class="levelup-overlay">
+        <div class="levelup-title">LEVEL UP!</div>
+        <div>
+          <div class="levelup-sub" style="text-align:center">Выберите усиление армии:</div>
+          <div class="upgrade-cards-row">
+            ${this.levelUpOptions
+              .map(
+                (o) => `
+              <button class="upgrade-pick-card ${o.id}" data-levelup-pick="${o.id}">
+                <span class="u-ico">${o.icon}</span>
+                <span class="u-title">${o.title}</span>
+                <span class="u-sub">${o.subtitle}</span>
+              </button>`
+              )
+              .join('')}
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -332,6 +372,9 @@ export class UIManager {
     const powerEl = this.hudContainer.querySelector('#hud-army-power');
     if (totalEl) totalEl.textContent = `${this.armyTotal}`;
     if (powerEl) powerEl.textContent = `Мощь ${this.fmt(this.armyPower)}`;
+
+    const coinEl = this.hudContainer.querySelector('#hud-coin-val');
+    if (coinEl) coinEl.textContent = this.fmt(saveSystem.data.currencies.gold + (this.hudMode?.runGold ?? 0));
 
     const titleEl = this.hudContainer.querySelector('#hud-title');
     const progEl = this.hudContainer.querySelector('#hud-progress') as HTMLElement | null;
@@ -344,7 +387,7 @@ export class UIManager {
       }
       if (progEl) progEl.style.width = `${Math.round(this.hudMode.progress * 100)}%`;
       if (extraEl) {
-        const parts = [`💰 ${this.fmt(this.hudMode.runGold)}`, `💀 ${this.hudMode.enemiesKilled}`];
+        const parts = [`👥 ${this.armyTotal}`, `💀 ${this.hudMode.enemiesKilled}`];
         if (this.hudMode.runCrystals > 0) parts.push(`💎 ${this.hudMode.runCrystals}`);
         if (this.hudMode.timer !== undefined) parts.push(`⏱️ ${this.hudMode.timer.toFixed(1)}с`);
         if (this.hudMode.wave !== undefined) {
@@ -358,13 +401,11 @@ export class UIManager {
 
     const bossWrap = this.hudContainer.querySelector('#hud-boss-wrap') as HTMLElement | null;
     if (bossWrap) {
-      bossWrap.style.display = this.bossHud.visible ? 'block' : 'none';
+      bossWrap.style.display = this.bossHud.visible ? 'flex' : 'none';
       if (this.bossHud.visible) {
-        const bn = this.hudContainer.querySelector('#hud-boss-name');
         const bh = this.hudContainer.querySelector('#hud-boss-hp');
         const bf = this.hudContainer.querySelector('#hud-boss-fill') as HTMLElement | null;
-        if (bn) bn.textContent = `👑 ${this.bossHud.name} · Фаза ${this.bossHud.phase}/3`;
-        if (bh) bh.textContent = `${this.fmt(this.bossHud.hp)} / ${this.fmt(this.bossHud.maxHp)}`;
+        if (bh) bh.textContent = `${this.fmt(this.bossHud.hp)}`;
         if (bf) bf.style.width = `${Math.max(0, Math.min(100, (this.bossHud.hp / this.bossHud.maxHp) * 100))}%`;
       }
     }
@@ -432,7 +473,7 @@ export class UIManager {
       case 'achievements': return this.wrapModal('🏆 Достижения и награды', this.renderAchievementsBody());
       case 'settings': return this.wrapModal('⚙️ Настройки', this.renderSettingsBody());
       case 'pause': return this.wrapModal('⏸️ Пауза', this.renderPauseBody(), true);
-      case 'result': return this.wrapModal(this.lastResult?.victory ? '🏆 ПОБЕДА!' : '💥 ПОРАЖЕНИЕ', this.renderResultBody(), true);
+      case 'result': return this.renderVictoryScreen();
       case 'chest_result': return this.wrapModal('🎁 Открытие сундука!', this.renderChestResultBody());
       default: return '';
     }
@@ -900,6 +941,8 @@ export class UIManager {
     this.root.querySelector('[data-action="play-continue"]')?.addEventListener('click', () => {
       this.clickSfx();
       this.activeModal = null;
+      this.showSwipeHint = true;
+      this.levelUpOptions = [];
       this.gm.startRun({ mode: 'campaign', levelNumber: saveSystem.data.currentLevel });
       this.render();
     });
@@ -909,6 +952,46 @@ export class UIManager {
       this.gm.audio.applyVolumes();
       saveSystem.save();
     });
+  }
+
+  private renderVictoryScreen(): string {
+    const r = this.lastResult;
+    if (!r) return '';
+    const starsStr = r.victory ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : '☆☆☆';
+    return `
+      <div class="modal-backdrop">
+        <div class="victory-shell">
+          ${r.victory ? `<div class="victory-crown">👑</div>` : `<div class="victory-crown">💥</div>`}
+          <div class="victory-ribbon ${r.victory ? '' : 'defeat'}">${r.victory ? 'VICTORY!' : 'DEFEAT'}</div>
+          <div class="result-stars" style="color:${r.victory ? '#facc15' : '#64748b'};font-size:32px;margin:2px 0">${starsStr}</div>
+          ${r.newRecord ? `<div style="color:#4ade80;font-weight:900">🔥 НОВЫЙ РЕКОРД!</div>` : ''}
+          ${r.detailText ? `<div style="color:#cbd5e1;font-size:13px;font-weight:700">${r.detailText}</div>` : ''}
+          <div class="reward-tiles">
+            <div class="reward-tile">
+              <div class="r-ico">💰</div>
+              <div class="r-val">+${this.fmt(r.goldEarned)}</div>
+            </div>
+            <div class="reward-tile">
+              <div class="r-ico">💎</div>
+              <div class="r-val">+${r.crystalsEarned}</div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;font-weight:700;text-align:center">
+            💀 Врагов: ${r.enemiesKilled} · 👥 Макс. армия: ${r.peakArmy} · ×${r.bonusMultiplier.toFixed(2)}
+          </div>
+          ${
+            r.victory && r.mode === 'campaign'
+              ? `<button class="btn-next-gold" data-action="next-level">Next Level ▶</button>`
+              : `<button class="btn-next-gold" data-action="retry-level">Повторить ▶</button>`
+          }
+          <div class="row-flex" style="justify-content:center">
+            <button class="btn btn-primary" data-action="retry-level">🔄 Заново</button>
+            <button class="btn btn-gold" data-modal="upgrades">⬆️ Прокачка</button>
+            <button class="btn" data-action="return-menu">🏠 В меню</button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   private bindHudHandlers(): void {
@@ -933,6 +1016,15 @@ export class UIManager {
 
     this.root.querySelector('[data-action="hud-ability"]')?.addEventListener('click', () => {
       this.gm.triggerSpecial();
+    });
+
+    this.root.querySelectorAll('[data-levelup-pick]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const pick = (el as HTMLElement).dataset.levelupPick as 'damage' | 'health' | 'speed';
+        this.levelUpOptions = [];
+        this.gm.applyLevelUpChoice(pick);
+        this.render();
+      });
     });
   }
 
@@ -1201,12 +1293,15 @@ export class UIManager {
     this.root.querySelector('[data-action="next-level"]')?.addEventListener('click', () => {
       const next = (this.lastResult?.levelNumber ?? saveSystem.data.currentLevel) + 1;
       this.activeModal = null;
+      this.showSwipeHint = true;
+      this.levelUpOptions = [];
       this.gm.startRun({ mode: 'campaign', levelNumber: next });
       this.render();
     });
 
     this.root.querySelector('[data-action="return-menu"]')?.addEventListener('click', () => {
       this.activeModal = null;
+      this.levelUpOptions = [];
       this.gm.showMenuDiorama(saveSystem.data.currentLevel);
       this.render();
     });

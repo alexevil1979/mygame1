@@ -286,6 +286,7 @@ export class CombatSystem {
         }
 
         if (target) {
+          fx.spawnMuzzleFlash(army.anchorX + (Math.random() - 0.5) * Math.min(3.2, army.getFormationRadius() * 0.95), 1.05, army.anchorZ - 1.25, uid === 'tank' || uid === 'artillery' ? 3.4 : 2.35);
           eventBus.emit('audio:play', {
             key: uid === 'tank' || uid === 'artillery' ? 'cannon' : uid === 'marksman' ? 'sniper' : 'shoot',
             volume: 0.35,

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { eventBus } from '../core/EventBus';
+import { createMuzzleFlashTexture } from '../rendering/ProceduralTextures';
 
 interface Particle {
   active: boolean;
@@ -27,6 +28,9 @@ export class EffectsManager {
   private ringGroup = new THREE.Group();
   private rings: Array<{ mesh: THREE.Mesh; life: number; maxLife: number; maxScale: number }> = [];
   private ringGeo = new THREE.RingGeometry(0.45, 0.72, 24);
+  private flashGroup = new THREE.Group();
+  private flashTex = createMuzzleFlashTexture();
+  private flashes: Array<{ sprite: THREE.Sprite; life: number; maxLife: number; baseScale: number }> = [];
   private textLayer: HTMLElement | null;
   private floatingTexts: FloatingText[] = [];
   private unsubText: () => void;
@@ -59,6 +63,7 @@ export class EffectsManager {
     }
     scene.add(this.mesh);
     scene.add(this.ringGroup);
+    scene.add(this.flashGroup);
 
     this.textLayer = document.getElementById('floating-texts');
     this.unsubText = eventBus.on('fx:text', ({ text, x, y, z, color, size }) => {
@@ -98,6 +103,24 @@ export class EffectsManager {
     for (let i = 0; i < count; i++) {
       this.spawnBurst(x + (Math.random() - 0.5) * 6, y + 2, z + (Math.random() - 0.5) * 4, palette[i % palette.length], 1, 9, 1.25, 8);
     }
+  }
+
+  spawnMuzzleFlash(x: number, y: number, z: number, scale = 2.4): void {
+    if (this.flashes.length > 26) return;
+    const mat = new THREE.SpriteMaterial({
+      map: this.flashTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+      opacity: 1,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(x, y, z);
+    sp.scale.setScalar(scale);
+    mat.rotation = Math.random() * Math.PI * 2;
+    this.flashGroup.add(sp);
+    this.flashes.push({ sprite: sp, life: 0.18, maxLife: 0.18, baseScale: scale });
   }
 
   spawnRing(x: number, y: number, z: number, maxScale: number, colorHex: number, duration = 0.35): void {
@@ -171,6 +194,20 @@ export class EffectsManager {
       (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.85;
     }
 
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const f = this.flashes[i];
+      f.life -= dt;
+      if (f.life <= 0) {
+        this.flashGroup.remove(f.sprite);
+        (f.sprite.material as THREE.Material).dispose();
+        this.flashes.splice(i, 1);
+        continue;
+      }
+      const t = f.life / f.maxLife;
+      f.sprite.scale.setScalar(f.baseScale * (0.65 + t * 0.55));
+      (f.sprite.material as THREE.SpriteMaterial).opacity = t;
+    }
+
     const w = window.innerWidth;
     const h = window.innerHeight;
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
@@ -204,6 +241,12 @@ export class EffectsManager {
       (r.mesh.material as THREE.Material).dispose();
     }
     this.rings = [];
+
+    for (const f of this.flashes) {
+      this.flashGroup.remove(f.sprite);
+      (f.sprite.material as THREE.Material).dispose();
+    }
+    this.flashes = [];
 
     for (const ft of this.floatingTexts) ft.el.remove();
     this.floatingTexts = [];

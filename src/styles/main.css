@@ -681,7 +681,7 @@ body {
 /* Toast notifications */
 .toast-container {
   position: fixed;
-  top: 66px;
+  top: 142px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -742,6 +742,346 @@ body {
   margin-bottom: 14px;
 }
 
+/* ====== AAA Mobile Stylized Game UI Overhaul ====== */
+
+.hud-circle-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #dbeafe;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #fff;
+  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #1e3a8a, 0 10px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.1s ease;
+}
+
+.hud-circle-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #1e3a8a;
+}
+
+.hud-coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.95));
+  border: 3px solid #38bdf8;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+}
+
+.hud-coin-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fef08a, #eab308 65%, #b45309);
+  border: 2px solid #fef9c3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 900;
+  color: #78350f;
+}
+
+.boss-bar-wrap {
+  width: min(88vw, 380px);
+  margin: 10px auto 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.boss-skull-badge {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin-right: -14px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+  border: 3px solid #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.boss-bar-outer {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  border-radius: 999px;
+  background: #1f2937;
+  border: 3px solid #0f172a;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.boss-bar-fill {
+  height: 100%;
+  background: linear-gradient(180deg, #ff5d73 0%, #dc2626 60%, #991b1b 100%);
+  transition: width 0.08s linear;
+}
+
+.boss-bar-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 14px;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Swipe Steering Tutorial Hint (Panel 2) */
+.swipe-hint {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+  z-index: 25;
+  transition: opacity 0.35s ease;
+}
+
+.swipe-hint.hidden {
+  opacity: 0;
+}
+
+.swipe-arrow {
+  font-size: 26px;
+  color: #f8fafc;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.65);
+  animation: arrowPulse 1s ease-in-out infinite alternate;
+}
+
+.swipe-hand {
+  font-size: 38px;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+  animation: handSlide 1.5s ease-in-out infinite;
+}
+
+@keyframes handSlide {
+  0%, 100% { transform: translateX(-28px); }
+  50% { transform: translateX(28px); }
+}
+
+@keyframes arrowPulse {
+  from { opacity: 0.45; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1.1); }
+}
+
+/* LEVEL UP! 3-Card Overlay (Panel 5) */
+.levelup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 112px 16px 36px;
+  background: radial-gradient(circle at 50% 42%, rgba(254, 240, 138, 0.48) 0%, rgba(15, 23, 42, 0.72) 68%, rgba(2, 6, 23, 0.88) 100%);
+  pointer-events: auto;
+}
+
+.levelup-title {
+  font-size: clamp(34px, 7vw, 56px);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fef08a;
+  text-transform: uppercase;
+  text-shadow: 0 5px 0 #b45309, 0 12px 28px rgba(0, 0, 0, 0.65);
+  animation: popBounce 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.levelup-sub {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  margin-bottom: 14px;
+}
+
+.upgrade-cards-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  width: min(100%, 480px);
+}
+
+.upgrade-pick-card {
+  flex: 1;
+  min-width: 100px;
+  padding: 18px 10px 14px;
+  border-radius: 20px;
+  border: 4px solid #ffffff;
+  color: #ffffff;
+  text-align: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.14s ease, filter 0.14s ease;
+  box-shadow: 0 8px 0 rgba(15, 23, 42, 0.55), 0 14px 28px rgba(0, 0, 0, 0.48);
+}
+
+.upgrade-pick-card:hover {
+  transform: translateY(-6px) scale(1.04);
+  filter: brightness(1.08);
+}
+
+.upgrade-pick-card.damage {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+}
+
+.upgrade-pick-card.health {
+  background: linear-gradient(180deg, #38bdf8 0%, #1d4ed8 100%);
+}
+
+.upgrade-pick-card.speed {
+  background: linear-gradient(180deg, #c084fc 0%, #7e22ce 100%);
+}
+
+.upgrade-pick-card .u-ico {
+  font-size: 38px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+
+.upgrade-pick-card .u-title {
+  font-size: 16px;
+  font-weight: 900;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.upgrade-pick-card .u-sub {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.94;
+}
+
+/* VICTORY! Glossy Ribbon Banner Screen (Panel 8) */
+.victory-shell {
+  width: min(94vw, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 20px 24px;
+  background: radial-gradient(circle at 50% 25%, rgba(254, 240, 138, 0.25), rgba(15, 23, 42, 0.94) 68%);
+  border: 3px solid rgba(250, 204, 21, 0.72);
+  border-radius: 28px;
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.65);
+  animation: popBounce 0.42s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.victory-crown {
+  font-size: 56px;
+  line-height: 1;
+  filter: drop-shadow(0 6px 14px rgba(250, 204, 21, 0.65));
+  margin-bottom: -14px;
+  z-index: 2;
+}
+
+.victory-ribbon {
+  position: relative;
+  padding: 12px 38px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ff5d5d 0%, #dc2626 55%, #991b1b 100%);
+  border: 3px solid #fde047;
+  color: #fff;
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 3px 0 #7f1d1d, 0 6px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 0 #7f1d1d, 0 14px 28px rgba(0, 0, 0, 0.5);
+}
+
+.victory-ribbon.defeat {
+  background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 0 #0f172a;
+}
+
+.reward-tiles {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  width: 100%;
+}
+
+.reward-tile {
+  flex: 1;
+  max-width: 145px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  text-align: center;
+}
+
+.reward-tile .r-ico {
+  font-size: 36px;
+}
+
+.reward-tile .r-val {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fde047;
+  margin-top: 4px;
+}
+
+.btn-next-gold {
+  width: 100%;
+  max-width: 300px;
+  padding: 15px 24px;
+  border-radius: 18px;
+  border: 3px solid #fef9c3;
+  background: linear-gradient(180deg, #facc15 0%, #eab308 60%, #ca8a04 100%);
+  color: #422006;
+  font-size: 20px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 7px 0 #854d0e, 0 14px 28px rgba(234, 179, 8, 0.45);
+  transition: transform 0.12s ease;
+}
+
+.btn-next-gold:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.btn-next-gold:active {
+  transform: translateY(4px);
+  box-shadow: 0 3px 0 #854d0e;
+}
+
+@keyframes popBounce {
+  0% { transform: scale(0.75); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 @media (max-width: 640px) {
   .nav-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -756,14 +1096,17 @@ body {
     padding: 13px 24px;
     font-size: 17px;
   }
-  .army-counter {
-    font-size: 16px;
-    padding: 6px 10px;
-  }
   .unit-strip {
     display: none;
   }
   .card-grid {
     grid-template-columns: 1fr;
   }
+  .upgrade-cards-row {
+    gap: 8px;
+  }
+  .upgrade-pick-card {
+    padding: 12px 6px;
+  }
 }
+
